@@ -1,0 +1,21 @@
+{
+  "sync_time": "",
+  "start_date": "",
+  "end_date": "",
+  "seven_days_start": "",
+  "campaign": "",
+  "totals": {},
+  "agents_all_time": [],
+  "agents_7days": [],
+  "agents_today": [],
+  "agents_by_date": {},
+  "agent_sessions_all_time": [],
+  "agent_sessions_7days": [],
+  "agent_sessions_today": [],
+  "agent_sessions_by_date": {},
+  "campaign_summary_all_time": {},
+  "campaign_summary_today": {},
+  "live_summary": {},
+  "historical_days": [],
+  "status": "empty"
+}

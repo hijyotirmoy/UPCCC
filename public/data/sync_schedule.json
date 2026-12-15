@@ -1,0 +1,29 @@
+{
+  "slots": [
+    {
+      "id": 1,
+      "label": "Slot 1 (Morning)",
+      "time": "",
+      "active": false
+    },
+    {
+      "id": 2,
+      "label": "Slot 2 (Mid-Day)",
+      "time": "13:01",
+      "active": true
+    },
+    {
+      "id": 3,
+      "label": "Slot 3 (Evening)",
+      "time": "",
+      "active": false
+    },
+    {
+      "id": 4,
+      "label": "Slot 4 (Night Cutoff)",
+      "time": "20:01",
+      "active": true
+    }
+  ],
+  "updatedAt": "2026-11-09T13:58:51.601Z"
+}
