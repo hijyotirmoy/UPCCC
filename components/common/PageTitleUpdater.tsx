@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 
 export const PAGE_TITLES: Record<string, string> = {
   "/": "Calls Dashboard",
-  "/dashboard": "Dashboard",
   "/admin-dashboard": "Calls Dashboard",
   "/dhwani-crm": "Dhwani CRM",
   "/dhwani": "Dhwani CRM",

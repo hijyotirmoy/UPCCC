@@ -27,24 +27,7 @@ import {
 
 const STORAGE_KEY = "ekms_custom_campaigns_v2";
 
-const DEFAULT_CAMPAIGNS: CampaignItem[] = [
-  {
-    id: "CAMP-PHS-OUTBOUND",
-    name: "Preventive Health Screening",
-    type: "outbound",
-    active: true,
-    status: "active",
-    builtInKey: "phs",
-  },
-  {
-    id: "CAMP-DA-INBOUND",
-    name: "Inbound Call Breakdown",
-    type: "inbound",
-    active: true,
-    status: "active",
-    builtInKey: "dispensary",
-  },
-];
+const DEFAULT_CAMPAIGNS: CampaignItem[] = [];
 
 export default function CampaignPage() {
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(DEFAULT_CAMPAIGNS);
@@ -382,46 +365,15 @@ export default function CampaignPage() {
   return (
     <AuthGuard pageTitle="Campaign">
       <div className="space-y-5 pb-12 animate-in fade-in duration-200">
-        {/* ================= TOP BAR: DATE FILTER ON LEFT, CAMPAIGN FILTER & ADD BUTTON ON RIGHT ================= */}
+        {/* ================= TOP BAR: BASIC HEADER & ADD CAMPAIGN BUTTON ================= */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          {/* Top Left: Date Filter */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">From</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">To</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-              />
-            </div>
-
-            {isFilterActive && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCampaignIds([]);
-                  setStartDate("");
-                  setEndDate("");
-                }}
-                className="px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 border border-rose-200/60 dark:border-rose-900/60 rounded-xl transition-colors cursor-pointer"
-              >
-                Reset
-              </button>
-            )}
+          <div className="flex items-center gap-2">
+            <Megaphone className="w-5 h-5 text-emerald-600" />
+            <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Campaigns
+            </h1>
           </div>
 
-          {/* Top Right: Last Updated Badge + Multi-Select Campaign Filter + Add a Campaign Button */}
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {lastUpdatedTs && (
               <span
@@ -447,18 +399,6 @@ export default function CampaignPage() {
                 </span>
               </span>
             )}
-
-            <CustomDropdown
-              isMulti={true}
-              value={selectedCampaignIds}
-              onChange={(val: string[]) => setSelectedCampaignIds(val)}
-              options={campaignOptions}
-              placeholder="All Campaigns"
-              searchable={true}
-              searchPlaceholder="Search campaigns..."
-              align="right"
-              icon={<Megaphone className="w-3.5 h-3.5" />}
-            />
 
             <button
               type="button"

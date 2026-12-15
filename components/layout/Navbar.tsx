@@ -76,7 +76,6 @@ export const Navbar: React.FC = () => {
   const primaryNavLinks = useMemo<NavItem[]>(() => {
     return [
       { label: "Calls Dashboard", href: "/", icon: LayoutDashboard, color: "text-rose-600", requiresAuth: false, pageKey: "admin_dashboard" },
-      { label: "Dashboard", href: "/dashboard", icon: Home, color: "text-rose-500", requiresAuth: false, pageKey: "dashboard" },
       { label: "Campaign", href: "/campaign", icon: Megaphone, color: "text-emerald-600", requiresAuth: false, pageKey: "campaign" },
     ];
   }, []);

@@ -1774,7 +1774,6 @@ export default function SettingsPage() {
                 <div className="space-y-3">
                   {[
                     { key: "admin_dashboard", label: "Calls Dashboard", path: "/" },
-                    { key: "dashboard", label: "Dashboard", path: "/dashboard" },
                     { key: "campaign", label: "Campaign", path: "/campaign" },
                     { key: "survey_data", label: "Beneficiary Survey Data & Filters", path: "/survey-data" },
                     { key: "upload", label: "Dataset Upload & Ingestion Center", path: "/upload" },
