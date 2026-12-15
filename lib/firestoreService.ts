@@ -970,7 +970,7 @@ export async function fetchRecordsForDataset(datasetId: string): Promise<Benefic
  * Migration helper: sync local demo records to Firestore if Firestore is empty
  */
 export async function syncLocalToFirestore(): Promise<void> {
-  if (!isFirebaseConfigured || !db || !auth?.currentUser) return;
+  if (!isFirebaseConfigured || !db) return;
 
   try {
     const localDatasets = getLocalDatasets();
@@ -2395,7 +2395,7 @@ export async function saveCustomDashboard(dashboard: CustomDashboard): Promise<v
   setLocalCustomDashboards(updated);
   memoryDashboardsCache = updated;
 
-  if (isFirebaseConfigured && db && auth?.currentUser) {
+  if (isFirebaseConfigured && db) {
     try {
       await setDoc(doc(db, "custom_dashboards", dashboard.id), sanitizeForFirestore(updatedDashboard));
     } catch (e) {}
@@ -2412,7 +2412,7 @@ export async function deleteCustomDashboard(dashboardId: string): Promise<void> 
   setLocalCustomDashboards(updated);
   memoryDashboardsCache = updated;
 
-  if (isFirebaseConfigured && db && auth?.currentUser) {
+  if (isFirebaseConfigured && db) {
     try {
       await deleteDoc(doc(db, "custom_dashboards", dashboardId));
     } catch (e) {}
@@ -2453,7 +2453,7 @@ export async function setPublicDefaultDashboardId(dashboardId: string | null): P
     window.dispatchEvent(new CustomEvent("ekms_public_dashboard_updated", { detail: dashboardId }));
   }
 
-  if (isFirebaseConfigured && db && auth?.currentUser) {
+  if (isFirebaseConfigured && db) {
     try {
       await setDoc(
         doc(db, "app_settings", "public_dashboard"),
@@ -2503,14 +2503,14 @@ export async function saveAgentHubSettings(settings: AgentHubSettings): Promise<
     window.dispatchEvent(new CustomEvent("ekms_agent_hub_settings_updated", { detail: settings }));
   }
 
-  if (isFirebaseConfigured && db && auth?.currentUser) {
+  if (isFirebaseConfigured && db) {
     try {
       await setDoc(
         doc(db, "app_settings", "agent_hub"),
         sanitizeForFirestore({
           ...settings,
           updatedAt: Date.now(),
-          updatedBy: auth.currentUser.email || "admin",
+          updatedBy: auth?.currentUser?.email || "admin",
         }),
         { merge: true }
       );
@@ -2587,7 +2587,7 @@ export async function setGlobalDefaultScope(scope: { folderIds: string[]; datase
     window.dispatchEvent(new CustomEvent("ekms_default_scope_updated", { detail: normalized }));
   }
 
-  if (isFirebaseConfigured && db && auth?.currentUser) {
+  if (isFirebaseConfigured && db) {
     try {
       await setDoc(
         doc(db, "app_settings", "global_default_scope"),
@@ -2596,7 +2596,7 @@ export async function setGlobalDefaultScope(scope: { folderIds: string[]; datase
           datasetIds: normalized.datasetIds,
           folderId: normalized.folderIds[0] || "all",
           updatedAt: Date.now(),
-          updatedBy: auth.currentUser.email || "admin",
+          updatedBy: auth?.currentUser?.email || "admin",
         }),
         { merge: true }
       );
@@ -2687,7 +2687,7 @@ export async function saveFolderMetricConfig(config: FolderMetricConfig): Promis
     window.dispatchEvent(new CustomEvent("ekms_folder_metrics_updated", { detail: config }));
   }
 
-  if (isFirebaseConfigured && db && auth?.currentUser) {
+  if (isFirebaseConfigured && db) {
     try {
       await setDoc(
         doc(db, "folder_metrics", config.folderId),

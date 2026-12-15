@@ -176,7 +176,7 @@ export default function CampaignPage() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           setCampaigns(normalizeCampaigns(parsed));
         }
       }
@@ -186,7 +186,7 @@ export default function CampaignPage() {
         const unsub = onSnapshot(doc(db, "app_settings", "ekms_custom_campaigns"), (snap) => {
           if (!snap.exists()) return;
           const data = snap.data() as any;
-          if (Array.isArray(data?.campaigns) && data.campaigns.length > 0) {
+          if (Array.isArray(data?.campaigns)) {
             const normalized = normalizeCampaigns(data.campaigns);
             setCampaigns(normalized);
             try {
