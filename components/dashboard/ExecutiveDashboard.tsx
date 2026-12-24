@@ -233,18 +233,6 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
     setIsEditorMode(getLayoutEditorEnabled());
 
     const loadOverrides = async () => {
-      if (typeof window !== "undefined") {
-        try {
-          const raw = localStorage.getItem("ekms_admin_campaign_kpi_overrides_v1");
-          if (raw) {
-            setCampaignKpiOverrides(JSON.parse(raw));
-          }
-          const rawLabels = localStorage.getItem("ekms_admin_campaign_label_overrides_v1");
-          if (rawLabels) {
-            setCampaignLabelOverrides(JSON.parse(rawLabels));
-          }
-        } catch {}
-      }
       if (isFirebaseConfigured && db) {
         try {
           const snap = await getDoc(doc(db, "app_settings", "admin_campaign_kpi_overrides"));
@@ -418,17 +406,6 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
         } catch {}
       }
     };
-
-    try {
-      const cachedRaw = localStorage.getItem(CZ_CACHE_KEY);
-      if (cachedRaw) {
-        const parsed = JSON.parse(cachedRaw);
-        if (parsed && typeof parsed === "object") {
-          setCzData(parsed);
-          setLoading(false);
-        }
-      }
-    } catch {}
 
     function loadData() {
       // 1. Fast static JSON snapshot (unblocks skeleton immediately on first visit)
@@ -1857,152 +1834,6 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
         </div>
       )}
 
-
-      {/* ================= 3. USER PINNED METRICS (FROM CRM & C-ZENTRIX - EXACT PAGE THEME, DYNAMIC FILTERING) ================= */}
-      {dynamicPinnedItems.length > 0 && (
-        <div
-          className={`grid gap-3 sm:gap-3.5 ${
-            dynamicPinnedItems.length === 1
-              ? "grid-cols-1 max-w-sm"
-              : dynamicPinnedItems.length === 2
-              ? "grid-cols-1 sm:grid-cols-2"
-              : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
-          }`}
-        >
-          {dynamicPinnedItems.map((pin) => {
-            const theme = pin.theme || {
-              bg: "bg-blue-50/70 dark:bg-blue-950/20",
-              border: "border-blue-200/80 dark:border-blue-900/40",
-              titleColor: "text-blue-700 dark:text-blue-400",
-              badgeBg: "bg-blue-100/90 dark:bg-blue-900/60",
-              badgeText: "text-blue-800 dark:text-blue-200",
-              badgeBorder: "border-blue-200 dark:border-blue-800",
-            };
-            return (
-              <div
-                key={pin.id}
-                className={`${theme.bg} ${theme.border} border rounded-2xl p-4 sm:p-4.5 hover:shadow-md hover:scale-[1.01] transition-all flex flex-col justify-between gap-2 min-h-[90px] sm:min-h-[96px] select-none group relative shadow-2xs`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`text-[11px] sm:text-xs font-black uppercase tracking-wider truncate ${theme.titleColor}`}
-                    title={pin.title}
-                  >
-                    {pin.title}
-                  </span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {pin.badge && (
-                      <span
-                        className={`text-[9.5px] sm:text-[10.5px] font-black px-1.5 py-0.5 rounded-md font-mono border ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
-                      >
-                        {pin.badge}
-                      </span>
-                    )}
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          unpinKpiItem(pin.id, scope);
-                          unpinKpiItem(pin.title, scope);
-                          setPinnedItems(getPinnedKpiItems(scope));
-                        }}
-                        className="opacity-70 group-hover:opacity-100 hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-500 cursor-pointer"
-                        title="Remove from Dashboard"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="text-[26px] sm:text-[30px] font-black text-slate-900 dark:text-white tracking-tight leading-none font-mono">
-                  {typeof pin.value === "number" ? pin.value.toLocaleString() : pin.value}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ================= 5. DYNAMIC PINNED CHARTS FROM CRM & C-ZENTRIX ================= */}
-      {pinnedCharts.length > 0 && (
-        <div className="space-y-3 pt-1">
-          <div className="flex items-center justify-between pb-1">
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Pinned Analytics &amp; Reports ({pinnedCharts.length})
-            </h2>
-            <span className="text-[10px] text-slate-400">
-              Pinned from Dhwani CRM and C-Zentrix Telephony
-            </span>
-          </div>
-
-          <div className="grid grid-cols-12 gap-4">
-            {pinnedCharts.map((chart) => {
-              const isDefaultFull = [
-                "daily_calling_trend",
-                "agent_performance",
-                "age_demographics",
-                "call_reattempts",
-                "weekly_calling_patterns",
-                "agent_willingness_breakdown",
-              ].includes(chart.id);
-
-              const span = chart.colSpan ?? (isDefaultFull ? 12 : 6);
-              const colSpanClass =
-                span === 12
-                  ? "col-span-12"
-                  : span === 8
-                  ? "col-span-12 lg:col-span-8"
-                  : span === 4
-                  ? "col-span-12 sm:col-span-6 lg:col-span-4"
-                  : "col-span-12 lg:col-span-6";
-
-              const isFull = span === 12;
-
-              const headerAction = isAdmin ? (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {/* Size Toggle Pill (Full vs 1/2) */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const nextSpan = isFull ? 6 : 12;
-                      updatePinnedChartColSpan(chart.id, nextSpan as any, scope);
-                    }}
-                    className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold font-mono transition-colors shadow-2xs cursor-pointer"
-                    title={isFull ? "Switch to Half Width (1/2)" : "Switch to Full Width"}
-                  >
-                    {isFull ? "Full" : "1/2"}
-                  </button>
-
-                  {/* Clean Cross Button for Unpin */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      unpinChartItem(chart.id, scope);
-                      setPinnedCharts(getPinnedChartItems(scope));
-                    }}
-                    className="p-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200/80 dark:border-rose-900/60 text-rose-500 hover:text-rose-600 transition-colors shadow-2xs flex items-center justify-center cursor-pointer shrink-0"
-                    title="Remove from Dashboard"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ) : null;
-
-              return (
-                <div
-                  key={chart.id}
-                  className={`relative group/pinnedchart ${colSpanClass}`}
-                >
-                  {renderPinnedChart(chart, headerAction)}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* ================= MODAL: EDIT ADMIN CAMPAIGN KPI VALUE ================= */}
       {editingCampaignKpi && (
