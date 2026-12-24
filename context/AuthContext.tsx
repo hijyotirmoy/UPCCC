@@ -80,7 +80,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (auth) {
-      const unsubscribe = onAuthStateChanged(auth, (fbUser: FirebaseUser | null) => {
+      const fbAuth = auth;
+      const unsubscribe = onAuthStateChanged(fbAuth, async (fbUser: FirebaseUser | null) => {
         if (fbUser && fbUser.email) {
           const displayName = fbUser.displayName || fbUser.email.split("@")[0];
           const profile: UserProfile = {
@@ -92,6 +93,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
           setUser(profile);
           localStorage.setItem("ekms_firebase_user", JSON.stringify(profile));
+        } else if (!fbUser) {
+          // Silently establish an anonymous Firebase session so Firestore rules (request.auth != null)
+          // work seamlessly without showing a login screen
+          try {
+            const { signInAnonymously } = await import("firebase/auth");
+            await signInAnonymously(fbAuth);
+          } catch {}
         }
         setAuthLoading(false);
       });

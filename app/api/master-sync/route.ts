@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const { from_date, to_date } = body;
-    const startDate = typeof from_date === "string" && DATE_RE.test(from_date) ? from_date : "2026-08-24";
+    const startDate = typeof from_date === "string" && DATE_RE.test(from_date) ? from_date : "2026-09-01";
     const endDate =
       typeof to_date === "string" && DATE_RE.test(to_date) ? to_date : new Date().toISOString().slice(0, 10);
 

@@ -740,9 +740,10 @@ export async function runCZentrixExtraction(startDateArg?: string, endDateArg?: 
   await client.login();
 
   try {
-    const [liveData, agentsToday, loginToday, astatsToday, campaignToday, historicalDays] = await Promise.all([
+    const [liveData, agentsToday, agentsAllTime, loginToday, astatsToday, campaignToday, historicalDays] = await Promise.all([
       client.fetchLiveSummary(),
       client.fetchAgentStateDetailed(todayStr, todayStr),
+      client.fetchAgentStateDetailed(startDate, endDate),
       client.fetchAgentLoginReport(todayStr),
       client.fetchAstats(),
       client.fetchCampaignSummary(todayStr, todayStr),
@@ -778,19 +779,24 @@ export async function runCZentrixExtraction(startDateArg?: string, endDateArg?: 
     existingAgentsByDate[todayStr] = agentsToday;
     existingAgentSessionsByDate[todayStr] = agentSessionsToday;
 
-    // Backfill up to 5 recent missing dates so sync stays fast on serverless
+    // Backfill missing dates in batches of 5 so all dates from startDate onward have exact per-agent data
     const missingDates = mergedHistoricalDays
       .filter((d: any) => (d.total_calls || 0) > 0 && (!existingAgentsByDate[d.date] || !existingAgentSessionsByDate[d.date]))
-      .slice(0, 5)
+      .slice(0, 65)
       .map((d: any) => d.date);
 
-    for (const ds of missingDates) {
-      const [dayAg, dayLogin] = await Promise.all([
-        client.fetchAgentStateDetailed(ds, ds),
-        client.fetchAgentLoginReport(ds),
-      ]);
-      existingAgentsByDate[ds] = dayAg;
-      existingAgentSessionsByDate[ds] = client.buildAgentSessions(ds, dayAg, {}, dayLogin);
+    for (let i = 0; i < missingDates.length; i += 5) {
+      const batch = missingDates.slice(i, i + 5);
+      await Promise.all(
+        batch.map(async (ds) => {
+          const [dayAg, dayLogin] = await Promise.all([
+            client.fetchAgentStateDetailed(ds, ds),
+            client.fetchAgentLoginReport(ds),
+          ]);
+          existingAgentsByDate[ds] = dayAg;
+          existingAgentSessionsByDate[ds] = client.buildAgentSessions(ds, dayAg, {}, dayLogin);
+        })
+      );
     }
 
     const totalOutbound = mergedHistoricalDays.reduce((acc: number, d: any) => acc + (d.outbound_dialed || 0), 0);
@@ -819,6 +825,7 @@ export async function runCZentrixExtraction(startDateArg?: string, endDateArg?: 
         total_inbound: totalInbound,
         days_count: mergedHistoricalDays.length,
       },
+      agents_all_time: agentsAllTime,
       agents_today: agentsToday,
       agents_by_date: existingAgentsByDate,
       agent_sessions_today: agentSessionsToday,

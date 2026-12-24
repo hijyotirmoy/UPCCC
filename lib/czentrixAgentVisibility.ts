@@ -1,7 +1,7 @@
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "./firebase";
 
-export const CZ_AGENT_IDS: readonly string[] = [];
+export const CZ_AGENT_IDS = ["460759"] as const;
 
 export const HIDDEN_CZENTRIX_AGENTS_STORAGE_KEY = "ekms_hidden_czentrix_agents_v1";
 const HIDDEN_CZENTRIX_AGENTS_FIRESTORE_DOC = "ekms_hidden_czentrix_agents";

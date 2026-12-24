@@ -77,6 +77,7 @@ export const Navbar: React.FC = () => {
     return [
       { label: "Calls Dashboard", href: "/", icon: LayoutDashboard, color: "text-rose-600", requiresAuth: false, pageKey: "admin_dashboard" },
       { label: "Campaign", href: "/campaign", icon: Megaphone, color: "text-emerald-600", requiresAuth: false, pageKey: "campaign" },
+      { label: "C-Zentrix", href: "/czentrix", icon: PhoneCall, color: "text-blue-600", requiresAuth: false, pageKey: "czentrix" },
     ];
   }, []);
 
@@ -175,19 +176,29 @@ export const Navbar: React.FC = () => {
               )}
             </button>
 
-            {/* Profile Chip (Open Access - No Login Required) */}
-            <Link
-              href="/profile"
-              className="flex items-center gap-1.5 sm:gap-2 p-1 pl-1.5 sm:pl-2.5 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer group"
-              title="Open Profile"
-            >
-              <span className="hidden sm:inline text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                {effectiveUser?.name || "UP CCC"}
-              </span>
-              <div className="w-7 h-7 rounded-full bg-[#065fd4] text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:ring-2 group-hover:ring-blue-400/50 transition-all">
-                {effectiveUser?.avatarInitial || "U"}
-              </div>
-            </Link>
+            {/* Sign In Button / Admin User Chip */}
+            {effectiveLoggedIn && effectiveUser && effectiveUser.email ? (
+              <Link
+                href="/profile"
+                className="flex items-center gap-1.5 sm:gap-2 p-1 pl-1.5 sm:pl-2.5 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer group"
+                title="Open Profile"
+              >
+                <span className="hidden sm:inline text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  {effectiveUser.name}
+                </span>
+                <div className="w-7 h-7 rounded-full bg-[#065fd4] text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:ring-2 group-hover:ring-blue-400/50 transition-all">
+                  {effectiveUser.avatarInitial}
+                </div>
+              </Link>
+            ) : (
+              <button
+                onClick={openLoginModal}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border border-blue-200 dark:border-blue-800/80 bg-white dark:bg-slate-900 text-[#065fd4] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:border-blue-300 dark:hover:border-blue-700 transition-colors shadow-2xs cursor-pointer"
+              >
+                <User className="w-3.5 h-3.5 text-[#065fd4] dark:text-blue-400" />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </div>
       </header>

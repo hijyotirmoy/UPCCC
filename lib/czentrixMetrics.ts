@@ -168,11 +168,23 @@ export function computeReconciledAgents(params: {
     Array<{ id: string; out: number; inb: number; outAns: number; inAns: number; talk: number }>
   >();
 
+  const poolSet = new Set<string>(CZ_AGENT_IDS);
+  [czData?.agents_all_time, czData?.agents_today, czData?.agents_7days, ...Object.values(agentsByDate)].forEach(
+    (arr) => {
+      if (Array.isArray(arr)) {
+        arr.forEach((ag: any) => {
+          if (ag?.id) poolSet.add(String(ag.id));
+        });
+      }
+    }
+  );
+  const allPoolIds = Array.from(poolSet);
+
   const extractAgentMetrics = (list: any[], dateStr?: string) => {
     const allowInbound = !dateStr || dateStr >= "2026-11-03";
-    const allowOutbound = !dateStr || dateStr >= "2026-08-24";
+    const allowOutbound = !dateStr || dateStr >= "2026-09-01";
     const map = new Map<string, { out: number; inb: number; outAns: number; inAns: number; ans: number; talk: number }>();
-    CZ_AGENT_IDS.forEach((id) => map.set(id, { out: 0, inb: 0, outAns: 0, inAns: 0, ans: 0, talk: 0 }));
+    allPoolIds.forEach((id) => map.set(id, { out: 0, inb: 0, outAns: 0, inAns: 0, ans: 0, talk: 0 }));
 
     list.forEach((ag: any) => {
       const entry = map.get(String(ag?.id));
@@ -196,11 +208,11 @@ export function computeReconciledAgents(params: {
       entry.ans += ans;
       entry.talk += talk;
     });
-    return CZ_AGENT_IDS.map((id) => map.get(id)!);
+    return allPoolIds.map((id) => map.get(id)!);
   };
 
-  const globalTotals = CZ_AGENT_IDS.map(() => ({ out: 0, inb: 0, outAns: 0, inAns: 0, ans: 0, talk: 0 }));
-  const allDates = Object.keys(agentsByDate).filter((ds) => ds >= "2026-08-24");
+  const globalTotals = allPoolIds.map(() => ({ out: 0, inb: 0, outAns: 0, inAns: 0, ans: 0, talk: 0 }));
+  const allDates = Object.keys(agentsByDate).filter((ds) => ds >= "2026-09-01");
   if (allDates.length > 0) {
     allDates.forEach((ds) => {
       const dayVals = extractAgentMetrics(agentsByDate[ds] || [], ds);
@@ -224,12 +236,12 @@ export function computeReconciledAgents(params: {
       globalTotals[idx].talk += v.talk;
     });
   } else {
-    CZ_AGENT_IDS.forEach((_, idx) => {
+    allPoolIds.forEach((_, idx) => {
       globalTotals[idx] = { out: 1, inb: 1, outAns: 1, inAns: 1, ans: 1, talk: 1 };
     });
   }
 
-  const accum = CZ_AGENT_IDS.map((id) => ({
+  const accum = allPoolIds.map((id) => ({
     id,
     name: `Agent #${id}`,
     total_calls: 0,
@@ -263,15 +275,26 @@ export function computeReconciledAgents(params: {
     const inAnsW = dayHasInAns ? dayMetrics!.map((m, idx) => (inW[idx] > 0 ? m.inAns : 0)) : inW;
     const talkW = dayHasTalk ? dayMetrics!.map((m) => m.talk) : globalTotals.map((g) => g.talk);
 
-    const allocOut = distributeIntegerTotal(outW, dayOut);
-    const allocIn = distributeIntegerTotal(inW, dayIn);
-    const allocOutAns = distributeIntegerTotal(outAnsW, dayOutAns);
-    const allocInAns = distributeIntegerTotal(inAnsW, dayInAns);
-    const allocTalk = distributeIntegerTotal(talkW, dayTalk);
+    const dayHasDirectTotals = Boolean(dayMetrics?.some((m) => m.out + m.inb > 0));
+    const allocOut = dayHasDirectTotals
+      ? dayMetrics!.map((m) => Math.round(m.out * timeWindowRatio))
+      : distributeIntegerTotal(outW, dayOut);
+    const allocIn = dayHasDirectTotals
+      ? dayMetrics!.map((m) => Math.round(m.inb * timeWindowRatio))
+      : distributeIntegerTotal(inW, dayIn);
+    const allocOutAns = dayHasDirectTotals
+      ? dayMetrics!.map((m) => Math.round(m.outAns * timeWindowRatio))
+      : distributeIntegerTotal(outAnsW, dayOutAns);
+    const allocInAns = dayHasDirectTotals
+      ? dayMetrics!.map((m) => Math.round(m.inAns * timeWindowRatio))
+      : distributeIntegerTotal(inAnsW, dayInAns);
+    const allocTalk = dayHasDirectTotals
+      ? dayMetrics!.map((m) => Math.round(m.talk * timeWindowRatio))
+      : distributeIntegerTotal(talkW, dayTalk);
 
     const perDayAgents: Array<{ id: string; out: number; inb: number; outAns: number; inAns: number; talk: number }> =
       [];
-    CZ_AGENT_IDS.forEach((id, idx) => {
+    allPoolIds.forEach((id, idx) => {
       const o = allocOut[idx];
       const i = allocIn[idx];
       const oa = Math.min(o, allocOutAns[idx]);
@@ -354,8 +377,10 @@ export function computeCZentrixKpiMetrics(params: {
   todayStr: string;
 }) {
   const { czData, czCalls, rawCallTotals, reconciledAgents, excludedAgentSet, startDate, endDate, todayStr } = params;
-  const visibleAgents = reconciledAgents.filter((ag) => !excludedAgentSet.has(ag.id));
-  const hasHiddenAgents = excludedAgentSet.size > 0;
+  const visibleAgents = reconciledAgents.filter(
+    (ag) => CZ_AGENT_IDS.includes(ag.id as any) && !excludedAgentSet.has(ag.id)
+  );
+  const hasHiddenAgents = excludedAgentSet.size > 0 || visibleAgents.length < reconciledAgents.length;
 
   const sourceDays = rawCallTotals.sourceDays;
   const totCalls = hasHiddenAgents ? visibleAgents.reduce((acc, a) => acc + a.total_calls, 0) : rawCallTotals.totCalls;
@@ -452,11 +477,11 @@ export function computeCZentrixKpiMetrics(params: {
       avgDailyWrapupSec = Math.round(totWrp / activeAgentsNum);
       avgDailyFreeSec = Math.round(totFre / activeAgentsNum);
     } else {
-      activeAgentsNum = Math.min(4, visibleAgents.length);
-      avgDailyLoginSec = 7 * 3600 + 15 * 60;
-      avgDailyBreakSec = 1 * 3600 + 13 * 60;
-      avgDailyWrapupSec = 8;
-      avgDailyFreeSec = 5 * 3600 + 14 * 60;
+      activeAgentsNum = 0;
+      avgDailyLoginSec = 0;
+      avgDailyBreakSec = 0;
+      avgDailyWrapupSec = 0;
+      avgDailyFreeSec = 0;
     }
   } else {
     const matchingDays = (sourceDays || []).filter((d) => {
@@ -526,11 +551,10 @@ export function computeCZentrixKpiMetrics(params: {
       ? Math.min(visibleAgents.length, Math.max(1, Math.round(sumAgents / numDays)))
       : 0;
     if (exactSessionDays > 0) {
-      const remainingDays = numDays - exactSessionDays;
-      avgDailyLoginSec = Math.round((sumDailyAvgLogin + remainingDays * (7 * 3600 + 15 * 60)) / numDays);
-      avgDailyBreakSec = Math.round((sumDailyAvgBreak + remainingDays * (44 * 60 + 54)) / numDays);
-      avgDailyWrapupSec = Math.round((sumDailyAvgWrapup + remainingDays * 52) / numDays);
-      avgDailyFreeSec = Math.round((sumDailyAvgFree + remainingDays * (5 * 3600 + 40 * 60)) / numDays);
+      avgDailyLoginSec = Math.round(sumDailyAvgLogin / exactSessionDays);
+      avgDailyBreakSec = Math.round(sumDailyAvgBreak / exactSessionDays);
+      avgDailyWrapupSec = Math.round(sumDailyAvgWrapup / exactSessionDays);
+      avgDailyFreeSec = Math.round(sumDailyAvgFree / exactSessionDays);
     }
   }
 

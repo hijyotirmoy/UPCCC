@@ -215,12 +215,12 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ onIngestionSuccess, 
                   {isProcessing ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>{progressStatus || "Uploading to Firebase..."}</span>
+                      <span>{progressStatus || "Uploading..."}</span>
                     </>
                   ) : (
                     <>
                       <UploadCloud className="w-3.5 h-3.5" />
-                      <span>Confirm & Upload to Firebase Cloud</span>
+                      <span>Confirm & Upload</span>
                     </>
                   )}
                 </button>
@@ -324,7 +324,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ onIngestionSuccess, 
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Wipe All Datasets from Firebase</span>
+            <span>Wipe All Datasets</span>
           </button>
         )}
       </div>

@@ -329,6 +329,32 @@ export function setLayoutEditorEnabled(enabled: boolean): void {
   }
 }
 
+const STORAGE_KEY_DASHBOARD_EDITOR_TOGGLE = "upccc_dashboard_editor_toggle_v1";
+let memoryDashboardEditorCache: boolean | null = null;
+
+export function getDashboardEditorEnabled(): boolean {
+  if (memoryDashboardEditorCache !== null) return memoryDashboardEditorCache;
+  if (typeof window === "undefined") return false;
+  try {
+    const val = localStorage.getItem(STORAGE_KEY_DASHBOARD_EDITOR_TOGGLE);
+    const enabled = val === "true";
+    memoryDashboardEditorCache = enabled;
+    return enabled;
+  } catch {
+    return false;
+  }
+}
+
+export function setDashboardEditorEnabled(enabled: boolean): void {
+  memoryDashboardEditorCache = enabled;
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(STORAGE_KEY_DASHBOARD_EDITOR_TOGGLE, enabled ? "true" : "false");
+      window.dispatchEvent(new CustomEvent("upccc_dashboard_editor_toggle_updated", { detail: enabled }));
+    } catch {}
+  }
+}
+
 export function getAnalyticsLayout(): WidgetLayoutConfig[] {
   if (memoryLayoutCache !== null && memoryLayoutCache.length > 0) {
     return memoryLayoutCache.filter((w) => w.id !== "campaign_outcomes");

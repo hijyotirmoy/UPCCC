@@ -1,8 +1,10 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DashboardSkeleton } from "@/components/ui/DashboardSkeleton";
+import { OverallCccPerformance } from "@/components/dashboard/OverallCccPerformance";
+import { HrpCampaignSection, LucknowCheckupCampaignSection } from "@/components/campaign/UpCccCampaignSections";
 import { CampaignTopSections, CampaignItem } from "@/components/campaign/CampaignTopSections";
 import { BeneficiaryRecord } from "@/lib/types";
 import { fetchBeneficiaryRecords } from "@/lib/firestoreService";
@@ -461,7 +463,7 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
         .catch(() => {});
 
       // 4. Detailed per-call logs for hourly peak distribution (background, never blocks skeleton)
-      fetch(`/api/crm-czentrix?from=2026-08-24&to=&t=${Date.now()}`, { cache: "no-store" })
+      fetch(`/api/crm-czentrix?from=2026-09-01&to=&t=${Date.now()}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((czCallsRes) => {
           if (isMounted && Array.isArray(czCallsRes?.data?.calls)) {
@@ -963,35 +965,54 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
     ];
   }, [czSharedMetrics]);
 
-  // Calls Dashboard Chart 1: Daily Call Volume & Answer Rate Trend
+  // Calls Dashboard Chart 1: Daily Call Volume & Answer Rate Trend (Last 30 Days)
   const dailyTrendData = useMemo(() => {
     const sourceDays: any[] = Array.isArray(czData?.historical_days) ? czData.historical_days : [];
-    const filtered = sourceDays
-      .filter((d) => {
-        if (!d?.date) return false;
-        if (startDate && d.date < startDate) return false;
-        if (endDate && d.date > endDate) return false;
-        return true;
-      })
-      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const byDate = new Map<string, any>();
+    sourceDays.forEach((d) => {
+      if (d?.date) byDate.set(String(d.date), d);
+    });
 
     const ratios = czMetrics.activeIdRatios;
-    return filtered.map((d) => {
-      const inRec = d.date >= "2026-11-03" ? Math.round(Number(d.inbound_received || 0) * ratios.inRatio) : 0;
-      const inAns = d.date >= "2026-11-03" ? Math.round(Number(d.inbound_answered || 0) * ratios.inAnsRatio) : 0;
-      const outDial = d.date >= "2026-08-24" ? Math.round(Number(d.outbound_dialed || 0) * ratios.outRatio) : 0;
-      const outAns = d.date >= "2026-08-24" ? Math.round(Number(d.outbound_answered || 0) * ratios.outAnsRatio) : 0;
+    const dates: string[] = [];
+
+    if (startDate || endDate) {
+      const filtered = sourceDays
+        .filter((d) => {
+          if (!d?.date) return false;
+          if (startDate && d.date < startDate) return false;
+          if (endDate && d.date > endDate) return false;
+          return true;
+        })
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .slice(-30);
+      filtered.forEach((d) => dates.push(String(d.date)));
+    } else {
+      const today = new Date();
+      for (let i = 29; i >= 0; i--) {
+        const dt = new Date(today);
+        dt.setDate(today.getDate() - i);
+        dates.push(dt.toLocaleDateString("en-CA"));
+      }
+    }
+
+    return dates.map((dateStr) => {
+      const d = byDate.get(dateStr);
+      const inRec = d && dateStr >= "2026-11-03" ? Math.round(Number(d.inbound_received || 0) * ratios.inRatio) : 0;
+      const inAns = d && dateStr >= "2026-11-03" ? Math.round(Number(d.inbound_answered || 0) * ratios.inAnsRatio) : 0;
+      const outDial = d && dateStr >= "2026-08-24" ? Math.round(Number(d.outbound_dialed || 0) * ratios.outRatio) : 0;
+      const outAns = d && dateStr >= "2026-08-24" ? Math.round(Number(d.outbound_answered || 0) * ratios.outAnsRatio) : 0;
       const totalCalls = inRec + outDial;
       const answered = inAns + outAns;
       const answerRate = totalCalls > 0 ? Number(((answered / totalCalls) * 100).toFixed(1)) : 0;
       const inAnswerRate = inRec > 0 ? Number(((inAns / inRec) * 100).toFixed(1)) : 0;
       const outAnswerRate = outDial > 0 ? Number(((outAns / outDial) * 100).toFixed(1)) : 0;
-      const dt = new Date(`${d.date}T00:00:00`);
+      const dt = new Date(`${dateStr}T00:00:00`);
       const label = isNaN(dt.getTime())
-        ? d.date
+        ? dateStr
         : dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
       return {
-        date: d.date,
+        date: dateStr,
         label,
         totalCalls,
         inRec,
@@ -1102,7 +1123,7 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
       distribute(outAnsCount, "outConnected");
     });
 
-    if (coveredDates.size === 0 && !isTodayOnly) {
+    if (coveredDates.size === 0 && !isTodayOnly && czData?.status !== "empty" && czMetrics.totCalls > 0) {
       filteredRecords.forEach((r, idx) => {
         const hr = getCachedCallHour(r, idx);
         if (hr < 8 || hr > maxDisplayHour) return;
@@ -1202,7 +1223,7 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
     return dayOfWeekData.reduce((best, cur) => (cur.total > best.total ? cur : best), dayOfWeekData[0]).day;
   }, [dayOfWeekData]);
 
-  // Hourly Calling Intensity & Pickup Dynamics (8:00 AM – 8:00 PM)
+  // Hourly Calling Intensity & Pickup Dynamics (8:00 AM â€“ 8:00 PM)
   // Supports 3 filter modes: "both" (average of inbound & outbound and average of answered), "inbound", and "outbound"
   const hourlyData = useMemo(() => {
     const outWeights = [0.03, 0.07, 0.10, 0.12, 0.11, 0.06, 0.09, 0.11, 0.12, 0.09, 0.05, 0.03, 0.02];
@@ -1751,61 +1772,76 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
     <div className="space-y-4 sm:space-y-5 pb-4 animate-in fade-in duration-150">
       {/* ================= HERO SECTION (FITS ABOVE THE FOLD ON DESKTOP: TITLE + TOP 3 CARDS + 12 KPIS) ================= */}
       <div className={isAdminDashboard ? "lg:min-h-[calc(100vh-5rem)] lg:flex lg:flex-col space-y-3 lg:pb-3" : "space-y-2"}>
-      {/* ================= 1. HEADER TITLE ================= */}
-      <div className="flex items-center justify-center">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight text-center">
-          ESIC Care Coordination Centre (CCC) Dashboard
-        </h1>
-      </div>
-
-      {/* ================= 2. 3 BIG KPI BOXES: INBOUND, OUTBOUND, TOTAL CALLS ================= */}
-      <TelephonySummaryThreeCards
-        summary={telephonySummary}
-        hideDurations={!isAdminDashboard}
-        hideBreakdowns={!isAdminDashboard}
-        compact={isAdminDashboard}
-      />
-
-      {isAdminDashboard && (
-        <div className="space-y-3 lg:flex-1 lg:flex lg:flex-col lg:justify-between lg:gap-3 lg:space-y-0">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 lg:flex-1">
-            {adminTelephonyAvgMetrics.slice(0, 6).map((item) => (
-              <div
-                key={item.title}
-                className={`bg-gradient-to-br ${item.cardCls} border rounded-2xl p-3 sm:p-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-1.5 shadow-2xs`}
-              >
-                <span
-                  className={`text-[9.5px] font-extrabold uppercase tracking-wider truncate ${item.titleCls}`}
-                  title={item.title}
-                >
-                  {item.title}
-                </span>
-                <div className="text-2xl sm:text-[26px] font-black font-mono tracking-tight text-slate-900 dark:text-white leading-none">
-                  {item.value}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 lg:flex-1">
-            {adminTelephonyAvgMetrics.slice(6).map((item) => (
-              <div
-                key={item.title}
-                className={`bg-gradient-to-br ${item.cardCls} border rounded-2xl p-3 sm:p-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-1.5 shadow-2xs`}
-              >
-                <span
-                  className={`text-[9.5px] font-extrabold uppercase tracking-wider truncate ${item.titleCls}`}
-                  title={item.title}
-                >
-                  {item.title}
-                </span>
-                <div className="text-2xl sm:text-[26px] font-black font-mono tracking-tight text-slate-900 dark:text-white leading-none">
-                  {item.value}
-                </div>
-              </div>
-            ))}
-          </div>
+      {/* ================= 1. HEADER TITLE (SHOWN ONLY FOR NON-ADMIN VIEW) ================= */}
+      {!isAdminDashboard && (
+        <div className="flex items-center justify-center">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight text-center leading-tight">
+            ESIC Care Coordination Centre Dashboard
+          </h1>
         </div>
+      )}
+
+      {/* ================= 2. OVERALL CCC PERFORMANCE (10 INDICATORS WITH INBOUND/OUTBOUND FILTER) ================= */}
+      {isAdminDashboard ? (
+        <>
+          <OverallCccPerformance title="ESIC Care Coordination Centre Dashboard" />
+
+          {/* ================= 2A. CAMPAIGN SECTIONS BELOW THE 9 KPI BOXES ================= */}
+          <div className="space-y-6 pt-2">
+            {/* HRP Campaign - High-Risk Pregnancy */}
+            <div className="rounded-3xl border-2 border-blue-200/90 dark:border-blue-900/70 border-l-4 border-l-blue-600 shadow-md bg-white/90 dark:bg-slate-900/80 p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl border shadow-2xs bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-800">
+                    <PhoneOutgoing className="w-4 h-4" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                      HRP Campaign - High-Risk Pregnancy
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
+                      Outbound Campaign
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                      Active
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <HrpCampaignSection />
+            </div>
+
+            {/* Health Check-up Follow-up Campaign - Lucknow */}
+            <div className="rounded-3xl border-2 border-blue-200/90 dark:border-blue-900/70 border-l-4 border-l-blue-600 shadow-md bg-white/90 dark:bg-slate-900/80 p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl border shadow-2xs bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-800">
+                    <PhoneOutgoing className="w-4 h-4" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                      Health Check-up Follow-up Campaign - Lucknow
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
+                      Outbound Campaign
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                      Active
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <LucknowCheckupCampaignSection />
+            </div>
+          </div>
+        </>
+      ) : (
+        <TelephonySummaryThreeCards
+          summary={telephonySummary}
+          hideDurations={!isAdminDashboard}
+          hideBreakdowns={!isAdminDashboard}
+          compact={isAdminDashboard}
+        />
       )}
       </div>
 
@@ -1821,323 +1857,6 @@ export function ExecutiveDashboard({ isAdminDashboard = false }: ExecutiveDashbo
         </div>
       )}
 
-      {/* ================= 2C. CALLS DASHBOARD ANALYTICS CHARTS (BELOW THE HERO FOLD) ================= */}
-      {isAdminDashboard && (
-        <div className="space-y-5 pt-1">
-          {/* --- CALLS DASHBOARD ANALYTICS: DAILY TREND (FULL WIDTH) --- */}
-          <div className="pt-1">
-            {/* Daily Call Volume & Answer Rate Trend */}
-            <div className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    Daily Call Volume &amp; Answer Rate Trend
-                  </h3>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                    {(["all", "inbound", "outbound"] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => setDailyTrendMode(mode)}
-                        className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold capitalize transition-all cursor-pointer ${
-                          dailyTrendMode === mode
-                            ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs"
-                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                        }`}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400 font-mono">
-                    {dailyTrendData.length} Days
-                  </span>
-                </div>
-              </div>
-
-              <div className="h-60 sm:h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%" debounce={80}>
-                  <ComposedChart data={dailyTrendData} margin={{ top: 10, right: 8, left: -10, bottom: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.18)" vertical={false} />
-                    <XAxis dataKey="label" stroke="#64748b" fontSize={10} tickLine={false} minTickGap={18} />
-                    <YAxis yAxisId="left" stroke="#64748b" fontSize={10} tickLine={false} />
-                    <YAxis yAxisId="right" orientation="right" stroke="#10b981" fontSize={10} tickLine={false} domain={[0, 100]} unit="%" />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: "12px",
-                        border: "1px solid rgba(148,163,184,0.3)",
-                        backgroundColor: "rgba(255,255,255,0.96)",
-                        color: "#0f172a",
-                        fontSize: "12px",
-                        fontWeight: 700,
-                      }}
-                      formatter={(val: any, name: any) =>
-                        String(name).includes("Rate") ? [`${val}%`, name] : [Number(val).toLocaleString("en-IN"), name]
-                      }
-                    />
-                    <Legend wrapperStyle={{ fontSize: "11px", fontWeight: 700 }} />
-                    {(dailyTrendMode === "all" || dailyTrendMode === "inbound") && (
-                      <Bar
-                        yAxisId="left"
-                        dataKey="inRec"
-                        name="Inbound Calls"
-                        stackId={dailyTrendMode === "all" ? "vol" : undefined}
-                        fill="#0d9488"
-                        radius={dailyTrendMode === "inbound" ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                        maxBarSize={24}
-                      />
-                    )}
-                    {(dailyTrendMode === "all" || dailyTrendMode === "outbound") && (
-                      <Bar
-                        yAxisId="left"
-                        dataKey="outDial"
-                        name="Outbound Calls"
-                        stackId={dailyTrendMode === "all" ? "vol" : undefined}
-                        fill="#3b82f6"
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={24}
-                      />
-                    )}
-                    <Line
-                      yAxisId="right"
-                      type="monotone"
-                      dataKey={
-                        dailyTrendMode === "inbound"
-                          ? "inAnswerRate"
-                          : dailyTrendMode === "outbound"
-                          ? "outAnswerRate"
-                          : "answerRate"
-                      }
-                      name={
-                        dailyTrendMode === "inbound"
-                          ? "Inbound Answer Rate %"
-                          : dailyTrendMode === "outbound"
-                          ? "Outbound Answer Rate %"
-                          : "Answer Rate %"
-                      }
-                      stroke="#10b981"
-                      strokeWidth={2.5}
-                      dot={false}
-                    />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-
-          {/* --- CALLS DASHBOARD: HOURLY OUTBOUND & INBOUND EFFICIENCY CHARTS --- */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Left Chart: Hourly Outbound Intensity & Connect Efficiency */}
-            <div className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[#065fd4] dark:text-blue-400" />
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    Hourly Outbound Intensity &amp; Connect Efficiency
-                  </h3>
-                </div>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 dark:bg-blue-950 text-[#065fd4] dark:text-blue-300 border border-blue-200 dark:border-blue-800 shrink-0">
-                  Peak: {peakOutboundHour}
-                </span>
-              </div>
-
-              <div className="h-60 w-full">
-                <ResponsiveContainer width="100%" height="100%" debounce={80}>
-                  <AreaChart data={hourlyPeakData} margin={{ top: 10, right: 15, left: -10, bottom: 5 }}>
-                    <defs>
-                      <linearGradient id="cdOutboundAttemptGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#065fd4" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#065fd4" stopOpacity={0.0} />
-                      </linearGradient>
-                      <linearGradient id="cdOutboundConnGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.12)" vertical={false} />
-                    <XAxis dataKey="hour" stroke="#64748b" fontSize={10} tickLine={false} />
-                    <YAxis stroke="#64748b" fontSize={10} tickLine={false} />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const d = payload[0].payload;
-                          return (
-                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 shadow-xl border border-slate-200 dark:border-slate-800 text-xs font-mono space-y-1.5">
-                              <p className="font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-1">
-                                Time Window: {d.hour}
-                              </p>
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="text-blue-600 font-semibold">Dialed Attempts:</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200">{Number(d.outbound).toLocaleString()}</span>
-                              </div>
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="text-emerald-600 font-semibold">Connected (Pickup):</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200">{Number(d.outConnected).toLocaleString()}</span>
-                              </div>
-                              <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                                <span className="text-[10px] text-slate-400 font-sans">Connect Efficiency:</span>
-                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{d.connectRate}%</span>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: "11px", fontWeight: 700 }} />
-                    <Area type="monotone" dataKey="outbound" name="Dialed Attempts" stroke="#065fd4" strokeWidth={2} fillOpacity={1} fill="url(#cdOutboundAttemptGrad)" />
-                    <Area type="monotone" dataKey="outConnected" name="Connected Calls" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#cdOutboundConnGrad)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Right Chart: Hourly Inbound Helpline Traffic & Answer Efficiency */}
-            <div className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <PhoneCall className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    Hourly Inbound Helpline Traffic &amp; Answer Efficiency
-                  </h3>
-                </div>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 shrink-0">
-                  Peak: {peakInboundHour}
-                </span>
-              </div>
-
-              <div className="h-60 w-full">
-                <ResponsiveContainer width="100%" height="100%" debounce={80}>
-                  <AreaChart data={hourlyPeakData} margin={{ top: 10, right: 15, left: -10, bottom: 5 }}>
-                    <defs>
-                      <linearGradient id="cdInboundRecvGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0d9488" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#0d9488" stopOpacity={0.0} />
-                      </linearGradient>
-                      <linearGradient id="cdInboundAnsGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.12)" vertical={false} />
-                    <XAxis dataKey="hour" stroke="#64748b" fontSize={10} tickLine={false} />
-                    <YAxis stroke="#64748b" fontSize={10} tickLine={false} />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const d = payload[0].payload;
-                          return (
-                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 shadow-xl border border-slate-200 dark:border-slate-800 text-xs font-mono space-y-1.5">
-                              <p className="font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-1">
-                                Time Window: {d.hour}
-                              </p>
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="text-teal-600 font-semibold">Calls Received:</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200">{Number(d.inbound).toLocaleString()}</span>
-                              </div>
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="text-emerald-600 font-semibold">Calls Answered:</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200">{Number(d.inAnswered).toLocaleString()}</span>
-                              </div>
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="text-rose-500 font-semibold">Missed / Abandoned:</span>
-                                <span className="font-bold text-rose-600 dark:text-rose-400">{Number(d.inMissed).toLocaleString()}</span>
-                              </div>
-                              <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                                <span className="text-[10px] text-slate-400 font-sans">Answer Efficiency:</span>
-                                <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">{d.answerRate}%</span>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: "11px", fontWeight: 700 }} />
-                    <Area type="monotone" dataKey="inbound" name="Calls Received" stroke="#0d9488" strokeWidth={2} fillOpacity={1} fill="url(#cdInboundRecvGrad)" />
-                    <Area type="monotone" dataKey="inAnswered" name="Calls Answered" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#cdInboundAnsGrad)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-
-          {/* --- CALLS DASHBOARD: DAY-OF-WEEK PERFORMANCE (MON-SAT) --- */}
-          <div className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <CalendarCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
-                  Day-of-Week Performance (Mon–Sat)
-                </h3>
-              </div>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shrink-0">
-                Busiest Day: {peakWeekday}
-              </span>
-            </div>
-
-            <div className="h-64 sm:h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%" debounce={80}>
-                <ComposedChart data={dayOfWeekData} margin={{ top: 12, right: 12, left: -10, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.16)" vertical={false} />
-                  <XAxis dataKey="day" stroke="#64748b" fontSize={11} tickLine={false} />
-                  <YAxis yAxisId="left" stroke="#64748b" fontSize={10} tickLine={false} />
-                  <YAxis yAxisId="right" orientation="right" stroke="#10b981" fontSize={10} tickLine={false} domain={[0, 100]} unit="%" />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: "12px",
-                      border: "1px solid rgba(148,163,184,0.3)",
-                      backgroundColor: "rgba(255,255,255,0.96)",
-                      color: "#0f172a",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                    }}
-                    formatter={(val: any, name: any) =>
-                      String(name).includes("%") ? [`${val}%`, name] : [Number(val).toLocaleString("en-IN"), name]
-                    }
-                  />
-                  <Legend wrapperStyle={{ fontSize: "11px", fontWeight: 700 }} />
-                  <Bar yAxisId="left" dataKey="inbound" name="Inbound Volume" fill="#0d9488" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Bar yAxisId="left" dataKey="outbound" name="Outbound Volume" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Line yAxisId="right" type="monotone" dataKey="outConnectRate" name="Outbound Connect Rate %" stroke="#10b981" strokeWidth={2.5} dot={{ r: 3 }} />
-                  <Line yAxisId="right" type="monotone" dataKey="abandonRate" name="Abandonment Rate %" stroke="#f43f5e" strokeWidth={2.5} dot={{ r: 3 }} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-          {isEditorMode && isAdmin && (
-            <div className="p-3 rounded-2xl bg-white dark:bg-[#0f172a] border-2 border-blue-500 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5">
-                <div className="p-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#065fd4] dark:text-blue-400 border border-blue-200 dark:border-blue-800">
-                  <Sliders className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>Campaign KPI Edit Mode Active</span>
-                    <span className="px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                      ON
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEditorMode(false);
-                  setLayoutEditorEnabled(false);
-                }}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer self-start sm:self-auto"
-              >
-                Exit Edit Mode
-              </button>
-            </div>
-          )}
-
-        </div>
-      )}
 
       {/* ================= 3. USER PINNED METRICS (FROM CRM & C-ZENTRIX - EXACT PAGE THEME, DYNAMIC FILTERING) ================= */}
       {dynamicPinnedItems.length > 0 && (

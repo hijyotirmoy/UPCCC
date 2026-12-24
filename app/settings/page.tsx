@@ -28,6 +28,8 @@ import {
 import {
   getLayoutEditorEnabled,
   setLayoutEditorEnabled,
+  getDashboardEditorEnabled,
+  setDashboardEditorEnabled,
 } from "@/lib/dashboardLayout";
 import {
   CZ_AGENT_IDS,
@@ -125,8 +127,13 @@ export default function SettingsPage() {
     // All 7 settings sections are now accessible to all authenticated Admins
   }, [mounted, isMasterAdmin, activeSection]);
 
-  // Chart & Graph Edit Mode Toggle State
+  // Chart & Graph Edit Mode Toggle States (Dashboard KPI + Campaign)
   const [isLayoutEditorActive, setIsLayoutEditorActive] = useState<boolean>(false);
+  const [isDashboardEditorActive, setIsDashboardEditorActive] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsDashboardEditorActive(getDashboardEditorEnabled());
+  }, []);
 
   // C-Zentrix Agent ID Visibility State
   const [hiddenCzAgents, setHiddenCzAgents] = useState<string[]>([]);
@@ -206,6 +213,8 @@ export default function SettingsPage() {
   const [showAddAdminModal, setShowAddAdminModal] = useState(false);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [newAdminName, setNewAdminName] = useState("");
+  const [newAdminPassword, setNewAdminPassword] = useState("");
+  const [showNewAdminPassword, setShowNewAdminPassword] = useState(false);
   const [newAdminRole, setNewAdminRole] = useState<"Administrator" | "Master Admin" | "Admin">("Administrator");
   const [isAddingAdmin, setIsAddingAdmin] = useState(false);
 
@@ -382,7 +391,7 @@ export default function SettingsPage() {
     };
   }, []);
 
-  // Toggle Chart & Graph Edit Mode (Enables Chart editing in Campaign page)
+  // Toggle Campaign Edit Mode (Enables editing all campaign KPIs & charts)
   const handleToggleLayoutEditor = () => {
     const nextVal = !isLayoutEditorActive;
     setIsLayoutEditorActive(nextVal);
@@ -390,15 +399,35 @@ export default function SettingsPage() {
 
     recordAuditLog({
       action: "UPDATE_LAYOUT_EDITOR",
-      target: "Campaign Page Charts",
+      target: "Campaign Page & Dashboard Campaigns",
       performedBy: user?.email || "Admin",
-      details: `Chart & Graph Edit Mode set to ${nextVal ? "ENABLED" : "DISABLED"}`,
+      details: `Campaign Edit Mode set to ${nextVal ? "ENABLED" : "DISABLED"}`,
     }).catch(() => {});
 
     if (nextVal) {
-      toast.success("Chart & Graph Edit Mode ENABLED! Campaign chart editing unlocked.");
+      toast.success("Campaign Edit Mode ENABLED! You can now edit all campaign KPIs & charts.");
     } else {
-      toast.success("Chart & Graph Edit Mode DISABLED.");
+      toast.success("Campaign Edit Mode DISABLED.");
+    }
+  };
+
+  // Toggle Dashboard KPI Edit Mode (Enables editing main Dashboard 9 KPIs)
+  const handleToggleDashboardEditor = () => {
+    const nextVal = !isDashboardEditorActive;
+    setIsDashboardEditorActive(nextVal);
+    setDashboardEditorEnabled(nextVal);
+
+    recordAuditLog({
+      action: "UPDATE_DASHBOARD_KPI_EDITOR",
+      target: "Main Dashboard KPIs",
+      performedBy: user?.email || "Admin",
+      details: `Dashboard KPI Edit Mode set to ${nextVal ? "ENABLED" : "DISABLED"}`,
+    }).catch(() => {});
+
+    if (nextVal) {
+      toast.success("Dashboard KPI Edit Mode ENABLED! You can now edit main Dashboard KPIs.");
+    } else {
+      toast.success("Dashboard KPI Edit Mode DISABLED.");
     }
   };
 
@@ -485,12 +514,12 @@ export default function SettingsPage() {
 
   const handleRunMasterSync = async () => {
     setIsMasterSyncing(true);
-    toast.info("Starting Master Platform Synchronization (C-Zentrix + Dhwani CRM + Correlated Intelligence from 24 August)...");
+    toast.info("Starting Master Platform Synchronization (C-Zentrix + Dhwani CRM + Correlated Intelligence from 1 September 2026)...");
     try {
       const res = await fetch("/api/master-sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ from_date: "2026-08-24" }),
+        body: JSON.stringify({ from_date: "2026-09-01" }),
       });
       const json = await res.json();
       if (json.success) {
@@ -728,7 +757,11 @@ export default function SettingsPage() {
   const handleAddAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAdminEmail.trim()) {
-      toast.error("Please provide a valid email");
+      toast.error("Please provide a valid Email Address or Admin ID");
+      return;
+    }
+    if (!newAdminPassword.trim() || newAdminPassword.trim().length < 6) {
+      toast.error("Please enter a password (at least 6 characters)");
       return;
     }
 
@@ -741,21 +774,24 @@ export default function SettingsPage() {
         email: cleanEmail,
         name: cleanName,
         role: "Admin",
+        password: newAdminPassword.trim(),
       });
 
       await recordAuditLog({
         action: "ADD_ADMIN",
         performedBy: user?.email || "Admin",
         target: cleanEmail,
-        details: `Added new admin ${cleanName} (${cleanEmail}) with role Admin`,
+        details: `Added new admin ${cleanName} (${cleanEmail})`,
       });
 
-      const updated = await fetchAdminRoster();
+      const updated = await fetchAdminRoster(true);
       setAdminRoster(updated);
       setShowAddAdminModal(false);
       setNewAdminEmail("");
       setNewAdminName("");
-      toast.success(`Admin ${cleanEmail} registered successfully!`);
+      setNewAdminPassword("");
+      setShowNewAdminPassword(false);
+      toast.success(`Admin ${cleanEmail} saved successfully!`);
     } catch (err: any) {
       toast.error("Failed to register admin: " + err.message);
     } finally {
@@ -1539,10 +1575,10 @@ export default function SettingsPage() {
                   </div>
 
                   <Link
-                    href="/"
+                    href="/czentrix"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#065fd4] hover:bg-blue-700 text-white shadow-xs transition-all cursor-pointer self-start sm:self-auto shrink-0"
                   >
-                    <span>Open Calls Dashboard</span>
+                    <span>Open C-Zentrix</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -1612,67 +1648,106 @@ export default function SettingsPage() {
 
             {/* ================= TAB 2: CHART & GRAPH EDIT MODE ================= */}
             {activeSection === "charts_edit" && (
-              <GlassCard className="p-5 sm:p-7 space-y-6">
+              <GlassCard className="p-5 sm:p-7 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-[#065fd4] dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shrink-0">
                       <Sliders className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                          Chart &amp; Graph Edit Mode
-                        </h3>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
-                            isLayoutEditorActive
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
-                              : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-300 dark:border-slate-700"
-                          }`}
-                        >
-                          {isLayoutEditorActive ? "ACTIVE (ON)" : "DISABLED (OFF)"}
-                        </span>
-                      </div>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                        Dashboard &amp; Campaign Edit Mode
+                      </h3>
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                {/* 1. Edit Dashboard KPIs Toggle */}
+                <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      Edit Dashboard KPIs
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                        isDashboardEditorActive
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                          : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-300 dark:border-slate-700"
+                      }`}
+                    >
+                      {isDashboardEditorActive ? "ACTIVE (ON)" : "DISABLED (OFF)"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 self-end sm:self-auto">
+                    <Link
+                      href="/"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#065fd4] hover:bg-blue-700 text-white shadow-xs transition-all cursor-pointer"
+                    >
+                      <span>Open Dashboard</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isDashboardEditorActive}
+                      onClick={handleToggleDashboardEditor}
+                      className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                        isDashboardEditorActive ? "bg-[#065fd4]" : "bg-slate-300 dark:bg-slate-700"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                          isDashboardEditorActive ? "translate-x-8" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. Edit Campaign Toggle */}
+                <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      Edit Campaign Data &amp; Charts
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                        isLayoutEditorActive
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                          : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-300 dark:border-slate-700"
+                      }`}
+                    >
+                      {isLayoutEditorActive ? "ACTIVE (ON)" : "DISABLED (OFF)"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 self-end sm:self-auto">
                     <Link
                       href="/campaign"
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#065fd4] hover:bg-blue-700 text-white shadow-xs transition-all cursor-pointer hover:scale-[1.02]"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#065fd4] hover:bg-blue-700 text-white shadow-xs transition-all cursor-pointer"
                     >
                       <span>Open Campaign Page</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
-                  </div>
-                </div>
 
-                {/* Master Toggle Switch Box */}
-                <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-5 transition-all">
-                  <div className="space-y-1 max-w-xl">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                        Enable Chart &amp; Graph Edit Mode
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Toggle Switch */}
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isLayoutEditorActive}
-                    onClick={handleToggleLayoutEditor}
-                    className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                      isLayoutEditorActive ? "bg-[#065fd4]" : "bg-slate-300 dark:bg-slate-700"
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                        isLayoutEditorActive ? "translate-x-8" : "translate-x-0"
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isLayoutEditorActive}
+                      onClick={handleToggleLayoutEditor}
+                      className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                        isLayoutEditorActive ? "bg-[#065fd4]" : "bg-slate-300 dark:bg-slate-700"
                       }`}
-                    />
-                  </button>
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                          isLayoutEditorActive ? "translate-x-8" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
               </GlassCard>
             )}
@@ -2305,11 +2380,27 @@ export default function SettingsPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Role Privilege
+                    Password *
                   </label>
-                  <div className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white flex items-center justify-between">
-                    <span>Admin (Full System Privileges)</span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300">ADMIN</span>
+                  <div className="relative">
+                    <input
+                      type={showNewAdminPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      placeholder="Enter password (min 6 characters)"
+                      value={newAdminPassword}
+                      onChange={(e) => setNewAdminPassword(e.target.value)}
+                      autoComplete="new-password"
+                      className="w-full px-3 py-2 pr-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:border-[#065fd4]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewAdminPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                      title={showNewAdminPassword ? "Hide password" : "Show password"}
+                    >
+                      {showNewAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
 
@@ -2476,7 +2567,7 @@ export default function SettingsPage() {
                   </div>
                   <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1">
                     <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
-                    <span>Saved securely directly to Firebase and never exposed in website storage.</span>
+                    <span>Saved securely and never exposed in website storage.</span>
                   </p>
                 </div>
 

@@ -158,7 +158,7 @@ export default function ProfilePage() {
         </div>
         <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">You are not signed in</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-          Sign in with your EKMS Data credentials to view and manage your profile.
+          Sign in with your UP CCC credentials to view and manage your profile.
         </p>
         <button
           onClick={() => openLoginModal()}

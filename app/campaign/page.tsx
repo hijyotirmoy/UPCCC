@@ -23,11 +23,29 @@ import {
   RotateCcw,
   Check,
   Clock,
+  AlertCircle,
 } from "lucide-react";
 
-const STORAGE_KEY = "ekms_custom_campaigns_v2";
+const STORAGE_KEY = "upccc_custom_campaigns_v1";
 
-const DEFAULT_CAMPAIGNS: CampaignItem[] = [];
+const DEFAULT_CAMPAIGNS: CampaignItem[] = [
+  {
+    id: "CAMP-HRP-PREGNANCY",
+    name: "HRP Campaign - High-Risk Pregnancy",
+    type: "outbound",
+    active: true,
+    status: "active",
+    builtInKey: "hrp",
+  },
+  {
+    id: "CAMP-LUCKNOW-CHECKUP",
+    name: "Health Check-up Follow-up Campaign - Lucknow",
+    type: "outbound",
+    active: true,
+    status: "active",
+    builtInKey: "lucknow_checkup",
+  },
+];
 
 export default function CampaignPage() {
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(DEFAULT_CAMPAIGNS);
@@ -166,7 +184,7 @@ export default function CampaignPage() {
     } catch {}
     if (isFirebaseConfigured && db) {
       try {
-        const unsub = onSnapshot(doc(db, "app_settings", "ekms_custom_campaigns"), (snap) => {
+        const unsub = onSnapshot(doc(db, "app_settings", "upccc_custom_campaigns"), (snap) => {
           if (!snap.exists()) return;
           const data = snap.data() as any;
           if (Array.isArray(data?.campaigns)) {
@@ -190,7 +208,7 @@ export default function CampaignPage() {
     } catch {}
     if (isFirebaseConfigured && db) {
       setDoc(
-        doc(db, "app_settings", "ekms_custom_campaigns"),
+        doc(db, "app_settings", "upccc_custom_campaigns"),
         { campaigns: next, updatedAt: Date.now() },
         { merge: true }
       ).catch(() => {});
@@ -296,12 +314,14 @@ export default function CampaignPage() {
     const totalCampaigns = filteredCampaigns.length;
     const activeCampaigns = filteredCampaigns.filter((c) => (c.status ? c.status === "active" : c.active)).length;
     const completeCampaigns = filteredCampaigns.filter((c) => c.status === "completed" || (!c.status && !c.active)).length;
+    const failedCampaigns = filteredCampaigns.filter((c) => c.status === "inactive").length;
     const inboundCampaigns = filteredCampaigns.filter((c) => c.type === "inbound").length;
     const outboundCampaigns = filteredCampaigns.filter((c) => c.type === "outbound").length;
     return {
       totalCampaigns,
       activeCampaigns,
       completeCampaigns,
+      failedCampaigns,
       inboundCampaigns,
       outboundCampaigns,
     };
@@ -339,6 +359,16 @@ export default function CampaignPage() {
       iconCls: "text-indigo-600 dark:text-indigo-400",
     },
     {
+      key: "top_failed_campaigns",
+      defaultTitle: "FAILED CAMPAIGN",
+      title: topLabelOverrides.top_failed_campaigns ?? "FAILED CAMPAIGN",
+      value: topOverrides.top_failed_campaigns ?? campaignCounts.failedCampaigns,
+      icon: AlertCircle,
+      cardCls: "from-rose-50/80 to-white dark:from-rose-950/30 dark:to-slate-900 border-rose-200/80 dark:border-rose-900/50",
+      titleCls: "text-rose-700 dark:text-rose-400",
+      iconCls: "text-rose-600 dark:text-rose-400",
+    },
+    {
       key: "top_inbound_campaigns",
       defaultTitle: "INBOUND CAMPAIGNS",
       title: topLabelOverrides.top_inbound_campaigns ?? "INBOUND CAMPAIGNS",
@@ -354,7 +384,7 @@ export default function CampaignPage() {
       title: topLabelOverrides.top_outbound_campaigns ?? "OUTBOUND CAMPAIGNS",
       value: topOverrides.top_outbound_campaigns ?? campaignCounts.outboundCampaigns,
       icon: PhoneOutgoing,
-      cardCls: "from-blue-50/80 to-white dark:from-blue-950/30 dark:to-slate-900 border-blue-200/80 dark:border-blue-900/50 col-span-2 sm:col-span-1",
+      cardCls: "from-blue-50/80 to-white dark:from-blue-950/30 dark:to-slate-900 border-blue-200/80 dark:border-blue-900/50",
       titleCls: "text-blue-700 dark:text-blue-400",
       iconCls: "text-blue-600 dark:text-blue-400",
     },
@@ -367,8 +397,7 @@ export default function CampaignPage() {
       <div className="space-y-5 pb-12 animate-in fade-in duration-200">
         {/* ================= TOP BAR: BASIC HEADER & ADD CAMPAIGN BUTTON ================= */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex items-center gap-2">
-            <Megaphone className="w-5 h-5 text-emerald-600" />
+          <div>
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Campaigns
             </h1>
@@ -411,8 +440,8 @@ export default function CampaignPage() {
           </div>
         </div>
 
-        {/* ================= TOP 5 CAMPAIGN OVERVIEW KPI BOXES ================= */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        {/* ================= TOP 6 CAMPAIGN OVERVIEW KPI BOXES ================= */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
           {topKpiBoxes.map((box) => {
             const Icon = box.icon;
             return (

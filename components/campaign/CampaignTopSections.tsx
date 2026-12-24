@@ -54,6 +54,7 @@ import { getLayoutEditorEnabled, setLayoutEditorEnabled } from "@/lib/dashboardL
 import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { subscribeHiddenCZentrixAgents } from "@/lib/czentrixAgentVisibility";
+import { HrpCampaignSection, LucknowCheckupCampaignSection } from "@/components/campaign/UpCccCampaignSections";
 import {
   computeRawCallTotals,
   computeReconciledAgents,
@@ -123,7 +124,7 @@ export interface CampaignItem {
   type: "inbound" | "outbound";
   active: boolean;
   status?: "active" | "completed" | "inactive";
-  builtInKey?: "phs" | "dispensary";
+  builtInKey?: "phs" | "dispensary" | "hrp" | "lucknow_checkup";
 }
 
 interface DiseaseItem {
@@ -1187,6 +1188,8 @@ export function CampaignTopSections({
       {campaigns.map((camp, index) => {
         const isPhs = camp.builtInKey === "phs" || camp.name.toLowerCase().includes("preventive health screening");
         const isDispensary = camp.builtInKey === "dispensary" || camp.name.toLowerCase().includes("dispensary");
+        const isHrp = camp.builtInKey === "hrp" || camp.name.toLowerCase().includes("high-risk pregnancy") || camp.name.toLowerCase().includes("hrp campaign");
+        const isLucknow = camp.builtInKey === "lucknow_checkup" || camp.name.toLowerCase().includes("lucknow") || camp.name.toLowerCase().includes("health check-up follow-up");
         const isInbound = camp.type === "inbound";
 
         return (
@@ -1762,8 +1765,14 @@ export function CampaignTopSections({
               </div>
             )}
 
+            {/* CAMPAIGN: HRP CAMPAIGN - HIGH-RISK PREGNANCY */}
+            {isHrp && <HrpCampaignSection />}
+
+            {/* CAMPAIGN: HEALTH CHECK-UP FOLLOW-UP CAMPAIGN - LUCKNOW */}
+            {isLucknow && <LucknowCheckupCampaignSection />}
+
             {/* CUSTOM ADDED CAMPAIGN PLACEHOLDER CARD */}
-            {!isPhs && !isDispensary && (
+            {!isPhs && !isDispensary && !isHrp && !isLucknow && (
               <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                 Custom campaign configured ({camp.type === "inbound" ? "Inbound" : "Outbound"}). Metrics and charts will populate automatically once survey/telephony logs are linked to <span className="font-bold text-slate-700 dark:text-slate-200">{camp.name}</span>.
               </div>

@@ -1911,59 +1911,61 @@ export async function registerAdminInRoster(admin: {
   role?: string;
   avatarInitial?: string;
   addedAt?: number;
+  password?: string;
 }): Promise<void> {
   const cleanEmail = admin.email.trim().toLowerCase();
-  const uid = admin.uid || `uid_${cleanEmail.replace(/[^a-zA-Z0-9]/g, "_")}`;
+  let uid = admin.uid || `uid_${cleanEmail.replace(/[^a-zA-Z0-9]/g, "_")}`;
   const cleanName = admin.name || cleanEmail.split("@")[0];
-  const record: AdminUserRecord = {
+  const password = admin.password?.trim() || "";
+
+  // 1. If an email & password are provided, create the Firebase Auth user using a secondary app
+  // so the current session is not disturbed
+  if (isFirebaseConfigured && password && cleanEmail.includes("@")) {
+    try {
+      const { initializeApp, deleteApp, getApps } = await import("firebase/app");
+      const { getAuth, createUserWithEmailAndPassword, updateProfile } = await import("firebase/auth");
+      const { firebaseConfig } = await import("./firebase");
+      const secondaryName = `AdminCreator_${Date.now()}`;
+      const existingSecondary = getApps().find((a) => a.name === secondaryName);
+      const secondaryApp = existingSecondary || initializeApp(firebaseConfig, secondaryName);
+      const secondaryAuth = getAuth(secondaryApp);
+      try {
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, password);
+        uid = cred.user.uid;
+        await updateProfile(cred.user, {
+          displayName: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
+        }).catch(() => {});
+      } finally {
+        await deleteApp(secondaryApp).catch(() => {});
+      }
+    } catch (authErr: any) {
+      if (authErr?.code && authErr.code !== "auth/email-already-in-use") {
+        throw authErr;
+      }
+    }
+  }
+
+  const record: AdminUserRecord & { password?: string; passwordUpdatedAt?: number } = {
     uid,
     email: cleanEmail,
     name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
-    role: normalizeAdminRole(admin.role),
+    role: "Admin",
     avatarInitial: (admin.name || cleanEmail).charAt(0).toUpperCase(),
     lastLoginAt: Date.now(),
     addedAt: admin.addedAt || Date.now(),
+    ...(password ? { password, passwordUpdatedAt: Date.now() } : {}),
   };
 
-  // 1. Update local roster
-  if (typeof window !== "undefined") {
-    try {
-      const existing = getLocalAdminRoster();
-      const filtered = existing.filter((a) => a.email.toLowerCase() !== cleanEmail);
-      const updated = [record, ...filtered];
-      localStorage.setItem(STORAGE_KEY_ADMIN_ROSTER, JSON.stringify(updated));
-      localStorage.removeItem("ekms_admin_roster_v2");
-      localStorage.removeItem("ekms_admin_roster");
-      window.dispatchEvent(new CustomEvent("ekms_admin_roster_updated", { detail: updated }));
-    } catch {}
-  }
-
-  // 2. Persist to Firestore "admin_users" collection
+  // 2. Persist strictly to Firebase Firestore "admin_users" collection (no localStorage)
   if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, "admin_users", uid), sanitizeForFirestore(record), { merge: true });
-    } catch (e) {
-      console.warn("[Firebase] registerAdminInRoster error:", e);
-    }
+    await setDoc(doc(db, "admin_users", uid), sanitizeForFirestore(record), { merge: true });
   }
+  memoryAdminRosterCache = null;
 }
 
 export async function fetchAdminRoster(forceRefresh: boolean = false): Promise<AdminUserRecord[]> {
   if (!forceRefresh && memoryAdminRosterCache && memoryAdminRosterCache.length > 0 && isCacheFresh(SYNC_KEYS.ADMIN_ROSTER, 15 * 60 * 1000)) {
     return memoryAdminRosterCache;
-  }
-
-  if (!forceRefresh && typeof window !== "undefined" && isCacheFresh(SYNC_KEYS.ADMIN_ROSTER, 15 * 60 * 1000)) {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_ADMIN_ROSTER);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          memoryAdminRosterCache = parsed;
-          return parsed;
-        }
-      }
-    } catch {}
   }
 
   if (adminRosterInFlightPromise) {
