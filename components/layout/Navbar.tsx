@@ -349,7 +349,7 @@ export const Navbar: React.FC = () => {
 
           {/* 4. Footer at the very bottom - matching EKMS 3.0 with Contact Us, Privacy, Terms */}
           <div className="p-4 pt-3 pb-3 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed select-none">
-            <div className="font-semibold text-slate-700 dark:text-slate-300">© 2026 UP CCC</div>
+            <div className="font-semibold text-slate-700 dark:text-slate-300">© 2026 EKMS</div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-500 dark:text-slate-400 mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-800">
               <Link
                 href="/contact"
