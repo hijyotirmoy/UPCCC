@@ -135,8 +135,8 @@ export const Navbar: React.FC = () => {
 
   return (
     <>
-      {/* Top Header - Permanently Fixed at Top (Design & Height Matching EKMS 3.0: h-14) */}
-      <header className="fixed top-0 left-0 right-0 z-50 w-full h-14 bg-white dark:bg-[#0f172a] border-b border-slate-200 dark:border-slate-800 shadow-xs select-none">
+      {/* Top Header - Slightly taller h-16 (64px) to showcase the UP ESIC emblem */}
+      <header className="fixed top-0 left-0 right-0 z-50 w-full h-16 bg-white dark:bg-[#0f172a] border-b border-slate-200 dark:border-slate-800 shadow-xs select-none">
         <div className="w-full px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-2 sm:gap-6">
           
           {/* 1. Left Edge: Hamburger Menu + Brand Logo + Title + Subtitle */}
@@ -156,7 +156,7 @@ export const Navbar: React.FC = () => {
               <img
                 src="/up-logo.png"
                 alt="UP CCC - Uttar Pradesh Care Coordination Centre"
-                className="w-8 h-8 object-contain group-hover:scale-105 transition-transform shrink-0"
+                className="w-11 h-11 object-contain group-hover:scale-105 transition-transform shrink-0"
               />
               <div className="flex flex-col min-w-0">
                 <span className="font-bold text-[14px] sm:text-[15px] text-slate-900 dark:text-white leading-tight tracking-tight truncate">
@@ -169,8 +169,15 @@ export const Navbar: React.FC = () => {
             </Link>
           </div>
 
-          {/* 2. Right Controls: Theme Toggle + Sign In / User Chip */}
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          {/* 2. Right Controls: UP Gov Emblem + Theme Toggle + Sign In / User Chip */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            {/* Uttar Pradesh Government Emblem */}
+            <img
+              src="/up-gov-logo.png"
+              alt="Government of Uttar Pradesh"
+              className="w-12 h-12 object-contain rounded-full bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0"
+            />
+
             {/* Theme Toggle (Sun/Moon) */}
             <button
               onClick={toggleTheme}
@@ -215,7 +222,7 @@ export const Navbar: React.FC = () => {
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 top-14 bg-black/50 z-40 lg:hidden backdrop-blur-2xs transition-opacity animate-in fade-in duration-200"
+          className="fixed inset-0 top-16 bg-black/50 z-40 lg:hidden backdrop-blur-2xs transition-opacity animate-in fade-in duration-200"
         />
       )}
 
@@ -223,7 +230,7 @@ export const Navbar: React.FC = () => {
           FULL DRAWER SIDEBAR (DESIGN MATCHING EKMS 3.0)
           ==================================================== */}
       <aside
-        className={`fixed top-14 left-0 bottom-0 w-64 bg-white dark:bg-[#0b1329] border-r border-slate-200 dark:border-slate-800 z-40 transform transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] will-change-transform shadow-lg overflow-y-auto select-none ${
+        className={`fixed top-16 left-0 bottom-0 w-64 bg-white dark:bg-[#0b1329] border-r border-slate-200 dark:border-slate-800 z-40 transform transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] will-change-transform shadow-lg overflow-y-auto select-none ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >

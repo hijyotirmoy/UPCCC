@@ -43,7 +43,7 @@ export default function AppLayoutWrapper({ children }: { children: React.ReactNo
 
       {/* Main Content Area - Squeezes with lg:pl-64 in lockstep cubic-bezier curve; pt-[68px] keeps content below fixed 56px header (matching EKMS 3.0) */}
       <main
-        className={`relative z-10 flex-1 w-full overflow-x-hidden transition-[padding-left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] min-h-[calc(100vh-56px)] pt-[68px] pb-8 ${
+        className={`relative z-10 flex-1 w-full overflow-x-hidden transition-[padding-left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] min-h-[calc(100vh-64px)] pt-[76px] pb-8 ${
           sidebarOpen ? "lg:pl-64" : "lg:pl-0"
         }`}
       >
