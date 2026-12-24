@@ -45,38 +45,29 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const DEFAULT_OPEN_USER: UserProfile = {
-  name: "UP CCC",
-  email: "",
-  role: "Admin",
-  avatarInitial: "U",
-  uid: "open-access",
-  department: "Uttar Pradesh Care Coordination Centre",
-  district: "Uttar Pradesh",
-  accountId: "UPCCC001",
-};
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserProfile | null>(DEFAULT_OPEN_USER);
-  const [authLoading, setAuthLoading] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
 
-    // Load locally saved profile customization if available
+    // Load locally saved authenticated admin session if available
     try {
       const saved = localStorage.getItem("ekms_firebase_user");
       if (saved) {
         const parsed = JSON.parse(saved);
-        parsed.role = "Admin";
-        setUser(parsed);
-      } else {
-        setUser(DEFAULT_OPEN_USER);
+        if (parsed && parsed.email) {
+          parsed.role = "Admin";
+          setUser(parsed);
+        } else {
+          localStorage.removeItem("ekms_firebase_user");
+        }
       }
     } catch {
-      setUser(DEFAULT_OPEN_USER);
+      // ignore
     }
 
     if (auth) {
@@ -124,49 +115,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     let targetEmail = identifier.trim();
 
+    let onlineRoster: any[] = [];
+    try {
+      onlineRoster = await fetchAdminRoster(true);
+    } catch {}
+
     // If identifier is an Admin ID/username without '@', resolve to matching registered admin email
     if (!targetEmail.includes("@")) {
       const cleanId = targetEmail.toLowerCase();
-      const localRoster = getLocalAdminRoster();
-      const match = localRoster.find(
+      const onlineMatch = onlineRoster.find(
         (a) =>
           a.email.toLowerCase() === cleanId ||
           a.email.split("@")[0].toLowerCase() === cleanId ||
           (a.uid && a.uid.toLowerCase() === cleanId) ||
+          (a.adminId && a.adminId.toLowerCase() === cleanId) ||
           (a.name && a.name.toLowerCase() === cleanId)
       );
-
-      if (match && match.email) {
-        targetEmail = match.email;
-      } else {
-        // Query online roster
-        try {
-          const onlineRoster = await fetchAdminRoster();
-          const onlineMatch = onlineRoster.find(
-            (a) =>
-              a.email.toLowerCase() === cleanId ||
-              a.email.split("@")[0].toLowerCase() === cleanId ||
-              (a.uid && a.uid.toLowerCase() === cleanId) ||
-              (a.name && a.name.toLowerCase() === cleanId)
-          );
-          if (onlineMatch && onlineMatch.email) {
-            targetEmail = onlineMatch.email;
-          }
-        } catch {}
+      if (onlineMatch && onlineMatch.email) {
+        targetEmail = onlineMatch.email;
       }
     }
 
-    const localRoster = getLocalAdminRoster();
-    const rosterMatch = localRoster.find((a) => a.email.toLowerCase() === targetEmail.toLowerCase());
-    const isKnownAdmin = Boolean(rosterMatch);
-
+    const rosterMatch = onlineRoster.find((a) => a.email.toLowerCase() === targetEmail.toLowerCase());
     const assignedRole = "Admin" as const;
 
     try {
       const userCredential = await signInWithEmailAndPassword(auth, targetEmail, pass.trim());
       const fbUser = userCredential.user;
       const displayName = fbUser.displayName || fbUser.email?.split("@")[0] || "Admin";
-      
+
       const profile: UserProfile = {
         name: displayName.charAt(0).toUpperCase() + displayName.slice(1),
         email: fbUser.email || targetEmail,
@@ -191,49 +168,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         details: `${assignedRole} ${profile.name} (${profile.email}) logged in successfully.`,
       }).catch(() => {});
     } catch (err: any) {
-      console.error("Firebase Auth Error:", err);
-
-      // Resilient Fallback: If Firebase auth fails (e.g. invalid-credential / network / offline / custom admin password)
-      // verify against registered roster so that valid admins are never locked out after sign-out.
-      if (isKnownAdmin) {
-        const rawName = rosterMatch?.name || targetEmail.split("@")[0] || "Admin";
-        const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
-        const uid = rosterMatch?.uid || `uid_${targetEmail.replace(/[^a-zA-Z0-9]/g, "_")}`;
-
-        const profile: UserProfile = {
-          name: displayName,
-          email: targetEmail,
-          role: assignedRole,
-          avatarInitial: displayName.charAt(0).toUpperCase(),
-          uid: uid,
-          accountId: rosterMatch?.adminId || "UPCCC001",
-          department: "Uttar Pradesh Care Coordination Centre",
-          district: "Uttar Pradesh",
-        };
-
-        setUser(profile);
-        localStorage.setItem("ekms_firebase_user", JSON.stringify(profile));
-        registerAdminInRoster(profile).catch(() => {});
-        recordAuditLog({
-          action: "ADMIN_LOGIN",
-          actionLabel: `${assignedRole} Logged In (Verified Session)`,
-          performedBy: profile.email,
-          adminEmail: profile.email,
-          adminName: profile.name,
-          target: "Admin Portal",
-          details: `${assignedRole} ${profile.name} (${profile.email}) verified and signed in successfully.`,
-        }).catch(() => {});
-        return;
-      }
+      console.error("Auth Error:", err);
 
       if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
-        throw new Error("Invalid ID/Email or Password. Only registered Firebase Admins can sign in.");
+        throw new Error("Invalid ID/Email or Password. Only registered Admins can sign in.");
       } else if (err.code === "auth/invalid-email") {
         throw new Error("Please enter a valid Admin ID or registered Email address.");
       } else if (err.code === "auth/too-many-requests") {
         throw new Error("Too many failed login attempts. Please try again in a few minutes.");
       } else {
-        throw new Error(err.message || "Authentication failed. Only registered Firebase Admins are permitted.");
+        throw new Error(err.message || "Authentication failed. Only registered Admins are permitted.");
       }
     }
   };

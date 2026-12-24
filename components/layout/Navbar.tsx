@@ -74,21 +74,29 @@ export const Navbar: React.FC = () => {
   }
 
   const primaryNavLinks = useMemo<NavItem[]>(() => {
+    if (!effectiveLoggedIn) {
+      return [
+        { label: "Calls Dashboard", href: "/", icon: LayoutDashboard, color: "text-rose-600", requiresAuth: false, pageKey: "admin_dashboard" },
+      ];
+    }
     return [
       { label: "Calls Dashboard", href: "/", icon: LayoutDashboard, color: "text-rose-600", requiresAuth: false, pageKey: "admin_dashboard" },
-      { label: "Campaign", href: "/campaign", icon: Megaphone, color: "text-emerald-600", requiresAuth: false, pageKey: "campaign" },
-      { label: "C-Zentrix", href: "/czentrix", icon: PhoneCall, color: "text-blue-600", requiresAuth: false, pageKey: "czentrix" },
+      { label: "Campaign", href: "/campaign", icon: Megaphone, color: "text-emerald-600", requiresAuth: true, pageKey: "campaign" },
+      { label: "C-Zentrix", href: "/czentrix", icon: PhoneCall, color: "text-blue-600", requiresAuth: true, pageKey: "czentrix" },
     ];
-  }, []);
+  }, [effectiveLoggedIn]);
 
   const secondaryNavLinks = useMemo<NavItem[]>(() => {
+    if (!effectiveLoggedIn) {
+      return [];
+    }
     return [
-      { label: "Survey Data", href: "/survey-data", icon: Database, color: "text-teal-600", requiresAuth: false, pageKey: "survey_data" },
-      { label: "Upload", href: "/upload", icon: UploadCloud, color: "text-indigo-600", requiresAuth: false, pageKey: "upload" },
-      { label: "Profile", href: "/profile", icon: User, color: "text-blue-600", requiresAuth: false },
-      { label: "Settings", href: "/settings", icon: Settings, color: "text-slate-600", requiresAuth: false },
+      { label: "Survey Data", href: "/survey-data", icon: Database, color: "text-teal-600", requiresAuth: true, pageKey: "survey_data" },
+      { label: "Upload", href: "/upload", icon: UploadCloud, color: "text-indigo-600", requiresAuth: true, pageKey: "upload" },
+      { label: "Profile", href: "/profile", icon: User, color: "text-blue-600", requiresAuth: true },
+      { label: "Settings", href: "/settings", icon: Settings, color: "text-slate-600", requiresAuth: true },
     ];
-  }, []);
+  }, [effectiveLoggedIn]);
 
   const connectedSites = [
     {
@@ -281,8 +289,9 @@ export const Navbar: React.FC = () => {
               </div>
             )}
 
-            {/* 3. Connected Sites Section (ECOSYSTEM) */}
-            <div className="pt-3 px-2 space-y-1 pb-2">
+            {/* 3. Connected Sites Section (ECOSYSTEM) - Visible only when logged in */}
+            {effectiveLoggedIn && (
+              <div className="pt-3 px-2 space-y-1 pb-2">
                 <div className="px-3 pb-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                   <span>Connected Sites</span>
                   <span className="text-[9px] bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold px-1.5 py-0.5 rounded">
@@ -335,6 +344,7 @@ export const Navbar: React.FC = () => {
                   );
                 })}
               </div>
+            )}
           </div>
 
           {/* 4. Footer at the very bottom - matching EKMS 3.0 with Contact Us, Privacy, Terms */}
